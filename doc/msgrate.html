@@ -275,10 +275,50 @@ iteration</span><br style="font-family: monospace;">
 <span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; -n
 &lt;ppn&gt;&nbsp;&nbsp;&nbsp;&nbsp; Number of procs per node</span><br
  style="font-family: monospace;">
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; -t
+&lt;list&gt;&nbsp;&nbsp;&nbsp; Comma-separated tests: single-direction,pair-based,</span><br
+ style="font-family: monospace;">
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; pre-post,all-start, or all</span><br
+ style="font-family: monospace;">
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; -B
+&lt;bytes&gt;&nbsp;&nbsp; Per-node benchmark-controlled memory budget in bytes</span><br
+ style="font-family: monospace;">
 <span style="font-family: monospace;">&nbsp;&nbsp;&nbsp;
 -o&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Format
-output to be machine readable<br>
-</span>
+output to be machine readable</span><br>
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; --tests &lt;list&gt;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Long form of -t</span><br>
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; --memory-budget &lt;bytes&gt; Long form of -B</span><br>
+<br>
+Test selection:<br>
+By default, msgrate runs all four tests in this fixed order: single direction,
+pair-based, pre-post, all-start.<br>
+Use <span style="font-family: monospace;">-t</span> or <span style="font-family: monospace;">--tests</span> to run only a subset.
+Accepted names are <span style="font-family: monospace;">single-direction</span>,
+<span style="font-family: monospace;">pair-based</span>, <span style="font-family: monospace;">pre-post</span>,
+<span style="font-family: monospace;">all-start</span>, and <span style="font-family: monospace;">all</span>.
+The value is a comma-separated list; <span style="font-family: monospace;">all</span> must appear by itself,
+duplicate names are ignored, repeated uses of the option follow the benchmark's usual
+command-line rule that the last occurrence wins, and selected tests still execute in
+that canonical order regardless of the order in the list.<br>
+<br>
+Examples:<br>
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; mpirun -np 8 ./msgrate -n 2 -p 3 --tests all</span><br>
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; mpirun -np 8 ./msgrate -n 2 -p 3 -t pair-based,all-start</span><br>
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; mpirun -np 4 ./msgrate -n 1 -t single-direction -v</span><br>
+<br>
+Memory-budget mode:<br>
+With <span style="font-family: monospace;">-B</span> (or <span style="font-family: monospace;">--memory-budget &lt;bytes&gt;</span>),
+<span style="font-family: monospace;">-m</span> becomes an upper bound instead of a fixed message count.
+The benchmark estimates its own benchmark-controlled memory (payload buffers,
+request arrays, cache buffer, peer metadata, and verification staging buffers when
+<span style="font-family: monospace;">-v</span> is enabled), detects the actual number of local MPI ranks on each node,
+and selects the largest positive message count that fits the per-node budget.  The
+reported estimate excludes MPI/runtime internal allocations and is not a hard cap on
+total RSS.<br>
+<br>
+Examples:<br>
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; mpirun -np 8 ./msgrate -n 2 -p 3 -m 128 -B 268435456</span><br>
+<span style="font-family: monospace;">&nbsp;&nbsp;&nbsp; mpirun -np 8 ./msgrate -n 2 -p 3 -m 128 --memory-budget 268435456 -v</span><br>
 <h3><a name="Results_"></a>Results</h3>
 To be supplied.<br>
 <h3><a name="References_"></a>References</h3>

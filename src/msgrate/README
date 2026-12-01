@@ -26,11 +26,89 @@ execution instructions are also included.
     -s <size>    Number of bytes per message
     -c <size>    Cache size in bytes (0 disables cache invalidation)
     -n <ppn>     Number of procs per node
+    -t <list>    Comma-separated tests: single-direction,pair-based,
+                 pre-post,all-start, or all
+    -B <bytes>   Per-node benchmark-controlled memory budget in bytes
+                 (with -B/--memory-budget, -m becomes an upper bound)
     -o           Format output to be machine readable
     -v           Verify message contents; prints "verification: PASSED"
                  on success, aborts with details on mismatch (see below)
     --debug      GPU builds only: print one "gpu map:" line per rank
                  (host, LOCAL_RANK, device) and warn if LOCAL_RANK unset
+    --tests <list>
+                 Long form of -t
+    --memory-budget <bytes>
+                 Long form of -B
+
+* Test selection (-t / --tests):
+
+  By default, msgrate runs all four tests, in this fixed order:
+
+    single direction
+    pair-based
+    pre-post
+    all-start
+
+  Use -t/--tests to run only a subset.  The accepted test names are:
+
+    single-direction
+    pair-based
+    pre-post
+    all-start
+    all
+
+  The value is a comma-separated list.  "all" must appear by itself.
+  Duplicate names are ignored.  If the option is repeated, the last
+  occurrence wins, matching the benchmark's other command-line options.
+  Selected tests always execute in the canonical order above, regardless
+  of the order in the comma-separated list.
+
+  Examples:
+
+    mpirun -np 8 ./msgrate -n 2 -p 3 --tests all
+    mpirun -np 8 ./msgrate -n 2 -p 3 -t pair-based,all-start
+    mpirun -np 4 ./msgrate -n 1 -t single-direction -v
+
+* Memory-budget mode (-B / --memory-budget):
+
+  The budget is an opt-in, per-node limit on the benchmark-controlled
+  memory that msgrate can estimate from its own allocations.  It does
+  not try to cap total RSS, total node memory usage, or MPI/runtime
+  internal allocations that are outside the benchmark's control.
+
+  When this mode is enabled, -m is treated as a ceiling rather than a
+  fixed count.  msgrate selects the largest positive message count that
+  does not exceed the requested -m and whose estimated peak
+  benchmark-controlled memory fits within the per-node budget.
+
+  The estimate is derived from the actual implementation:
+
+    - always-live peer arrays
+    - cache invalidation buffer
+    - send and receive payload buffers
+    - MPI_Request array sized for the peak outstanding request count
+    - if -v is enabled, one additional host staging buffer of the same
+      multi-peer payload size, because verification allocates it while
+      the main benchmark buffers are still live
+    - in GPU builds with --debug, rank 0's temporary debug gather
+      buffers are treated as a separate phase peak on that node
+
+  Node occupancy is detected at runtime with MPI shared-memory node
+  grouping, so the budget uses the actual number of local ranks rather
+  than silently assuming uniform placement.  Uneven node occupancy is
+  handled by selecting a count that is safe for the worst-case node.
+
+  The estimate is reported in bytes per node.  In CPU builds the main
+  payload buffers are host memory.  In GPU builds the send/receive
+  buffers live in device memory while other tracked allocations remain
+  in host memory; the reported estimate therefore reflects benchmark-
+  controlled allocations, not a hard cap on either host RSS or device
+  memory alone.
+
+  Examples:
+
+    mpirun -np 8 ./msgrate -n 2 -p 3 -m 128 -B 268435456
+    mpirun -np 8 ./msgrate -n 2 -p 3 -m 128 --memory-budget 268435456 -v
 
 * GPU Builds (CUDA / HIP):
 
